@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מערכת ליווי פסנתר</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="claude:search" content="כלי תרגול לליווי בפסנתר: בוחרים סולם מתוך 24, מהלך אקורדים, תבנית ליווי וקצב, ושומעים את הליווי מתנגן. פסנתר על המסך מאיר את יד שמאל בכתום ואת יד ימין בכחול, ולכל אקורד מוצגים הצלילים של כל יד. אקורדים מרובעים עם 7, 9 ו-13 בהיפוכים צמודים, בעיצוב כהה.">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f172a;
+    --card: #1e293b;
+    --border: #334155;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --lh-color: #f59e0b;
+    --rh-color: #38bdf8;
+    --green: #10b981;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 16px;
+    line-height: 1.5;
+    overflow-x: clip;
+  }
+  .container { max-width: 960px; margin: 0 auto; }
+  header {
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin-bottom: 18px;
+  }
+  header h1 { margin: 0; font-size: 1.35rem; color: var(--accent); }
+  header p { margin: 4px 0 0 0; font-size: 0.9rem; color: var(--muted); }
+  .controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+  .control-group { display: flex; flex-direction: column; gap: 6px; }
+  label { font-size: 0.85rem; font-weight: 600; color: var(--muted); }
+  select {
+    background-color: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 16px;
+    min-height: 44px;
+    outline: none;
+  }
+  select:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accent); }
+  .transport {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  button.play-btn {
+    background-color: var(--green);
+    color: #064e3b;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 26px;
+    min-height: 48px;
+    font-size: 1.05rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  button.play-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  button.play-btn.playing { background-color: #ef4444; color: #ffffff; }
+  button.play-btn:active { transform: scale(0.97); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+  .dot-lh { background-color: var(--lh-color); }
+  .dot-rh { background-color: var(--rh-color); }
+  .chord-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .chord-box {
+    background-color: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+    transition: all 0.15s;
+    color: inherit;
+    font: inherit;
+    width: 100%;
+    cursor: pointer;
+  }
+  .chord-box:hover { border-color: #475569; }
+  .chord-box:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .chord-box.active {
+    border-color: var(--accent);
+    background-color: #1e3a5f;
+    transform: translateY(-2px);
+  }
+  .chord-name {
+    font-size: 1.2rem;
+    font-weight: 800;
+    direction: ltr;
+    unicode-bidi: isolate;
+    display: block;
+    margin-bottom: 4px;
+  }
+  .chord-notes { font-size: 0.85rem; color: var(--muted); }
+  .chord-notes span.lh { color: var(--lh-color); font-weight: 600; }
+  .chord-notes span.rh { color: var(--rh-color); font-weight: 600; }
+  .piano-wrapper {
+    background-color: #090d16;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    overflow-x: auto;
+    margin-bottom: 18px;
+    direction: ltr;
+  }
+  .keys { display: flex; min-width: 760px; }
+  .piano {
+    position: relative;
+    flex: 1;
+    height: 150px;
+    display: flex;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  .key-white {
+    flex: 1;
+    background: linear-gradient(to bottom, #f8fafc 0%, #e2e8f0 100%);
+    border: 1px solid #94a3b8;
+    border-radius: 0 0 6px 6px;
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 8px;
+    color: #475569;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .key-white.c { color: #0f172a; }
+  .key-white.active-lh { background: #fbbf24; color: #000; }
+  .key-white.active-rh { background: #38bdf8; color: #000; }
+  .key-black {
+    position: absolute;
+    width: 4.6%;
+    height: 61%;
+    background: linear-gradient(to bottom, #334155 0%, #0f172a 100%);
+    border: 1px solid #000;
+    border-radius: 0 0 4px 4px;
+    z-index: 2;
+    cursor: pointer;
+  }
+  .key-black.active-lh { background: #d97706; }
+  .key-black.active-rh { background: #0284c7; }
+  .rhythm-strip {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+    direction: ltr;
+    background-color: var(--card);
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .beat-cell {
+    background-color: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 2px;
+    text-align: center;
+    font-size: 0.85rem;
+  }
+  .beat-cell.current {
+    border-color: var(--green);
+    background-color: #064e3b;
+    font-weight: bold;
+  }
+  @media (max-width: 600px) {
+    body { padding: 10px; }
+    .piano-wrapper { padding: 10px; }
+    .keys { min-width: 0; flex-direction: column; gap: 12px; }
+    .piano { flex: none; height: 120px; }
+    header { padding: 14px 16px; }
+    .chord-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chord-box, button.play-btn { transition: none; }
+    .chord-box.active { transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>מערכת ליווי פסנתר</h1>
+    <p>לחיצה על אקורד מראה את הצלילים שלו על הפסנתר. האזנה ותרגול של אקורדים מרובעים (7, 9 ו-13), היפוכים צמודים ותבניות פירוק והקפצה</p>
+  </header>
+
+  <div class="controls-grid">
+    <div class="control-group">
+      <label for="scaleSelect">סולם (24 סולמות):</label>
+      <select id="scaleSelect"></select>
+    </div>
+    <div class="control-group">
+      <label for="progSelect">מהלך אקורדים:</label>
+      <select id="progSelect"></select>
+    </div>
+    <div class="control-group">
+      <label for="patternSelect">תבנית פירוק / הקפצה:</label>
+      <select id="patternSelect">
+        <option value="0">1. הקפצת פופ</option>
+        <option value="1">2. פירוק זורם</option>
+        <option value="2">3. פינג-פונג בין הידיים</option>
+        <option value="3">4. סינקופה לטינית</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <label for="tempoRange">קצב (BPM): <span id="tempoVal">92</span></label>
+      <input type="range" id="tempoRange" min="60" max="140" value="92">
+    </div>
+  </div>
+
+  <div class="transport">
+    <button id="playBtn" class="play-btn" type="button">▶ הפעלת ליווי</button>
+    <div class="legend">
+      <span><i class="dot dot-lh"></i> יד שמאל (בס ושלד)</span>
+      <span><i class="dot dot-rh"></i> יד ימין (צלילי צבע בהיפוך צמוד)</span>
+    </div>
+  </div>
+
+  <div class="chord-bar" id="chordBar"></div>
+
+  <div class="piano-wrapper" id="pianoWrap">
+    <div class="keys"><div class="piano" id="pianoLow"></div><div class="piano" id="pianoHigh"></div></div>
+  </div>
+
+  <div class="rhythm-strip" id="rhythmStrip">
+    <div class="beat-cell">1</div>
+    <div class="beat-cell">&amp;</div>
+    <div class="beat-cell">2</div>
+    <div class="beat-cell">&amp;</div>
+    <div class="beat-cell">3</div>
+    <div class="beat-cell">&amp;</div>
+    <div class="beat-cell">4</div>
+    <div class="beat-cell">&amp;</div>
+  </div>
+</div>
+
+<script>
+{
+// ---------- Theory ----------
+const LETTERS_EN = ["C", "D", "E", "F", "G", "A", "B"];
+const LETTERS_HE = ["דו", "רה", "מי", "פה", "סול", "לה", "סי"];
+const LETTER_PC = [0, 2, 4, 5, 7, 9, 11];
+const MAJ = [0, 2, 4, 5, 7, 9, 11];
+const MIN = [0, 2, 3, 5, 7, 8, 10];
+
+// letter = index of the tonic's letter (C=0 ... B=6)
+const SCALES = [
+  { name: "דו מז'ור C · בלי סימנים",       letter: 0, root: 0,  type: "maj" },
+  { name: "סול מז'ור G · דיאז אחד",         letter: 4, root: 7,  type: "maj" },
+  { name: "רה מז'ור D · 2 דיאזים",          letter: 1, root: 2,  type: "maj" },
+  { name: "לה מז'ור A · 3 דיאזים",          letter: 5, root: 9,  type: "maj" },
+  { name: "מי מז'ור E · 4 דיאזים",          letter: 2, root: 4,  type: "maj" },
+  { name: "סי מז'ור B · 5 דיאזים",          letter: 6, root: 11, type: "maj" },
+  { name: "פה דיאז מז'ור F# · 6 דיאזים",    letter: 3, root: 6,  type: "maj" },
+  { name: "רה במול מז'ור Db · 5 במולים",    letter: 1, root: 1,  type: "maj" },
+  { name: "לה במול מז'ור Ab · 4 במולים",    letter: 5, root: 8,  type: "maj" },
+  { name: "מי במול מז'ור Eb · 3 במולים",    letter: 2, root: 3,  type: "maj" },
+  { name: "סי במול מז'ור Bb · 2 במולים",    letter: 6, root: 10, type: "maj" },
+  { name: "פה מז'ור F · במול אחד",          letter: 3, root: 5,  type: "maj" },
+  { name: "לה מינור Am · בלי סימנים",       letter: 5, root: 9,  type: "min" },
+  { name: "מי מינור Em · דיאז אחד",         letter: 2, root: 4,  type: "min" },
+  { name: "סי מינור Bm · 2 דיאזים",         letter: 6, root: 11, type: "min" },
+  { name: "פה דיאז מינור F#m · 3 דיאזים",   letter: 3, root: 6,  type: "min" },
+  { name: "דו דיאז מינור C#m · 4 דיאזים",   letter: 0, root: 1,  type: "min" },
+  { name: "סול דיאז מינור G#m · 5 דיאזים",  letter: 4, root: 8,  type: "min" },
+  { name: "מי במול מינור Ebm · 6 במולים",   letter: 2, root: 3,  type: "min" },
+  { name: "סי במול מינור Bbm · 5 במולים",   letter: 6, root: 10, type: "min" },
+  { name: "פה מינור Fm · 4 במולים",         letter: 3, root: 5,  type: "min" },
+  { name: "דו מינור Cm · 3 במולים",         letter: 0, root: 0,  type: "min" },
+  { name: "סול מינור Gm · 2 במולים",        letter: 4, root: 7,  type: "min" },
+  { name: "רה מינור Dm · במול אחד",         letter: 1, root: 2,  type: "min" }
+];
+
+const ACC_EN = { "-2": "bb", "-1": "b", "0": "", "1": "#", "2": "x" };
+const ACC_HE = { "-2": "♭♭", "-1": "♭", "0": "", "1": "♯", "2": "♯♯" };
+
+// Spell a pitch class inside a scale: diatonic notes get their scale letter;
+// the raised 7th of minor is spelled on the 7th degree's letter.
+function spell(sc, pc) {
+  const steps = sc.type === "maj" ? MAJ : MIN;
+  let deg = steps.findIndex(s => (sc.root + s) % 12 === pc);
+  if (deg < 0) deg = 6;
+  const letter = (sc.letter + deg) % 7;
+  let acc = ((pc - LETTER_PC[letter]) % 12 + 12) % 12;
+  if (acc > 6) acc -= 12;
+  return { en: LETTERS_EN[letter] + ACC_EN[acc], he: LETTERS_HE[letter] + ACC_HE[acc] };
+}
+
+function getProgressionData(sc, progIdx) {
+  const r = sc.root;
+  const s = sc.type === "maj" ? MAJ : MIN;
+  const deg = d => spell(sc, (r + s[d]) % 12).en;
+  const lt = 59 + r; // raised 7th, just below the tonic, (leading tone) for harmonic-minor V7(b9)
+
+  if (sc.type === "maj") {
+    if (progIdx === 0) {
+      return [
+        { name: `${deg(0)}maj9`, lh: [36+r+s[0], 36+r+s[4], 36+r+s[6]], rh: [60+r+s[2], 60+r+s[4], 60+r+s[6], 72+r+s[1]] },
+        { name: `${deg(5)}m9`,   lh: [36+r+s[5], 48+r+s[2], 48+r+s[4]], rh: [60+r+s[2], 60+r+s[4], 60+r+s[6], 72+r+s[0]] },
+        { name: `${deg(1)}m9`,   lh: [36+r+s[1], 36+r+s[5], 48+r+s[0]], rh: [60+r+s[2], 60+r+s[3], 60+r+s[5], 72+r+s[0]] },
+        { name: `${deg(4)}13`,   lh: [36+r+s[4], 48+r+s[1], 48+r+s[3]], rh: [60+r+s[2], 60+r+s[3], 60+r+s[5], 60+r+s[6]] }
+      ];
+    }
+    return [
+      { name: `${deg(0)}maj9`, lh: [36+r+s[0], 36+r+s[4], 36+r+s[6]], rh: [60+r+s[2], 60+r+s[4], 60+r+s[6], 72+r+s[1]] },
+      { name: `${deg(4)}9`,    lh: [36+r+s[4], 48+r+s[1], 48+r+s[3]], rh: [60+r+s[1], 60+r+s[3], 60+r+s[5], 72+r+s[6]] },
+      { name: `${deg(5)}m9`,   lh: [36+r+s[5], 48+r+s[2], 48+r+s[4]], rh: [60+r+s[2], 60+r+s[4], 60+r+s[6], 72+r+s[0]] },
+      { name: `${deg(3)}maj9`, lh: [36+r+s[3], 48+r+s[0], 48+r+s[2]], rh: [60+r+s[2], 60+r+s[4], 60+r+s[5], 72+r+s[0]] }
+    ];
+  }
+  // V7(b9) right hand: 3 - 5 - 7 - b9 (rootless, all from harmonic minor)
+  const v7b9 = { name: `${deg(4)}7(b9)`, lh: [36+r+s[4], 48+r+s[1], 48+r+s[3]], rh: [lt, 60+r+s[1], 60+r+s[3], 60+r+s[5]] };
+  if (progIdx === 0) {
+    return [
+      { name: `${deg(0)}m9`,   lh: [36+r+s[0], 36+r+s[4], 36+r+s[6]], rh: [60+r+s[2], 60+r+s[4], 60+r+s[6], 72+r+s[1]] },
+      { name: `${deg(5)}maj9`, lh: [36+r+s[5], 48+r+s[2], 48+r+s[4]], rh: [60+r+s[2], 60+r+s[4], 60+r+s[6], 72+r+s[0]] },
+      { name: `${deg(3)}m9`,   lh: [36+r+s[3], 48+r+s[0], 48+r+s[2]], rh: [60+r+s[2], 60+r+s[4], 60+r+s[5], 72+r+s[0]] },
+      v7b9
+    ];
+  }
+  return [
+    { name: `${deg(0)}m9`,   lh: [36+r+s[0], 36+r+s[4], 36+r+s[6]], rh: [60+r+s[2], 60+r+s[4], 60+r+s[6], 72+r+s[1]] },
+    { name: `${deg(6)}13`,   lh: [36+r+s[6], 48+r+s[3], 48+r+s[5]], rh: [60+r+s[1], 60+r+s[4], 60+r+s[5], 60+r+s[0]] },
+    { name: `${deg(5)}maj9`, lh: [36+r+s[5], 48+r+s[2], 48+r+s[4]], rh: [60+r+s[0], 60+r+s[2], 60+r+s[4], 60+r+s[6]] },
+    v7b9
+  ];
+}
+
+// Keep each hand in its register. Left hand: the root is always the lowest note
+// (C2..B2), the other left-hand notes sit above it. Right hand: A3..A5.
+function normalizeChord(ch) {
+  let bass = ch.lh[0];
+  while (bass < 36) bass += 12;
+  while (bass > 47) bass -= 12;
+  const lh = [bass, ...ch.lh.slice(1).map(n => { while (n <= bass) n += 12; while (n > bass + 19) n -= 12; return n; })].sort((a, b) => a - b);
+  const rh = ch.rh.map(n => { while (n < 57) n += 12; while (n > 81) n -= 12; return n; }).sort((a, b) => a - b);
+  return { name: ch.name, lh, rh };
+}
+
+// ---------- Sound ----------
+let audioCtx = null;
+function ensureAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+
+function playMidiNote(midi, duration, gainVal, when) {
+  const ctx = ensureAudio();
+  const now = when ?? ctx.currentTime;
+  const freq = 440 * Math.pow(2, (midi - 69) / 12);
+  const osc1 = ctx.createOscillator();
+  const osc2 = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const subGain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  osc1.type = "triangle";
+  osc2.type = "sine";
+  osc1.frequency.setValueAtTime(freq, now);
+  osc2.frequency.setValueAtTime(freq * 2, now);
+  filter.type = "lowpass";
+  filter.frequency.setValueAtTime(1800, now);
+  filter.frequency.exponentialRampToValueAtTime(450, now + duration);
+  subGain.gain.setValueAtTime(0.25, now);
+  osc1.connect(filter);
+  osc2.connect(subGain);
+  subGain.connect(filter);
+  filter.connect(gain);
+  gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(gainVal, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+  osc1.start(now);
+  osc2.start(now);
+  osc1.stop(now + duration + 0.05);
+  osc2.stop(now + duration + 0.05);
+}
+
+// ---------- Keyboard (C2..B5) ----------
+const rows = [document.getElementById("pianoLow"), document.getElementById("pianoHigh")];
+const keyElements = {};
+const WHITE_PC = [0, 2, 4, 5, 7, 9, 11];
+const LOW = 36, HIGH = 83;
+// Two rows of two octaves each (C2-B3, C4-B5): side by side on wide screens,
+// stacked on a narrow phone so every note of a chord is visible
+const ROW_WHITES = 14;
+let wIdx = 0;
+for (let m = LOW; m <= HIGH; m++) {
+  const pianoEl = rows[m < 60 ? 0 : 1];
+  if (m === 60) wIdx = 0;
+  const isWhite = WHITE_PC.includes(m % 12);
+  const k = document.createElement("div");
+  if (isWhite) {
+    k.className = "key-white" + (m % 12 === 0 ? " c" : "");
+    k.textContent = LETTERS_EN[WHITE_PC.indexOf(m % 12)] + (Math.floor(m / 12) - 1);
+    wIdx++;
+  } else {
+    k.className = "key-black";
+    k.style.left = `calc(${(wIdx / ROW_WHITES) * 100}% - 2.3%)`;
+  }
+  k.addEventListener("pointerdown", e => { e.preventDefault(); playMidiNote(m, 0.6, 0.22); });
+  pianoEl.appendChild(k);
+  keyElements[m] = k;
+}
+
+function highlightKeys(lhNotes, rhNotes) {
+  Object.values(keyElements).forEach(el => el.classList.remove("active-lh", "active-rh"));
+  lhNotes.forEach(m => keyElements[m] && keyElements[m].classList.add("active-lh"));
+  rhNotes.forEach(m => keyElements[m] && keyElements[m].classList.add("active-rh"));
+}
+
+// Start the keyboard scrolled to the middle on narrow screens
+const pianoWrap = document.getElementById("pianoWrap");
+requestAnimationFrame(() => { pianoWrap.scrollLeft = (pianoWrap.scrollWidth - pianoWrap.clientWidth) / 2; });
+
+// ---------- Controls ----------
+const scaleSelect = document.getElementById("scaleSelect");
+const progSelect = document.getElementById("progSelect");
+const patternSelect = document.getElementById("patternSelect");
+const tempoRange = document.getElementById("tempoRange");
+const tempoVal = document.getElementById("tempoVal");
+const chordBar = document.getElementById("chordBar");
+const beatCells = [...document.querySelectorAll(".beat-cell")];
+
+scaleSelect.innerHTML = SCALES.map((sc, i) => `<option value="${i}">${sc.name}</option>`).join("");
+
+function currentScale() { return SCALES[parseInt(scaleSelect.value, 10)]; }
+function currentProg() { return getProgressionData(currentScale(), parseInt(progSelect.value, 10)).map(normalizeChord); }
+
+function updateProgOptions() {
+  const sc = currentScale();
+  const keep = progSelect.value || "0";
+  progSelect.innerHTML = sc.type === "maj"
+    ? `<option value="0">I - vi - ii - V</option><option value="1">I - V - vi - IV (מהלך פופ)</option>`
+    : `<option value="0">i - VI - iv - V7(b9) (בלדה / ישראלי)</option><option value="1">i - VII - VI - V7(b9) (ירידה מינורית)</option>`;
+  progSelect.value = keep;
+  renderChordCards();
+}
+
+function renderChordCards() {
+  const sc = currentScale();
+  chordBar.innerHTML = currentProg().map((ch, idx) => {
+    const lhStr = ch.lh.map(m => spell(sc, m % 12).he).join(" - ");
+    const rhStr = ch.rh.map(m => spell(sc, m % 12).he).join(" - ");
+    return `<button type="button" class="chord-box" data-idx="${idx}"><span class="chord-name">${ch.name}</span><div class="chord-notes">שמאל: <span class="lh">${lhStr}</span><br>ימין: <span class="rh">${rhStr}</span></div></button>`;
+  }).join("");
+  if (!isPlaying) highlightKeys([], []);
+}
+
+// Tap a chord card: stop the accompaniment, light its notes, play it once
+chordBar.addEventListener("click", e => {
+  const card = e.target.closest(".chord-box");
+  if (!card) return;
+  if (isPlaying) stop();
+  const idx = parseInt(card.dataset.idx, 10);
+  const ch = currentProg()[idx];
+  [...chordBar.children].forEach((el, i) => el.classList.toggle("active", i === idx));
+  highlightKeys(ch.lh, ch.rh);
+  const t = ensureAudio().currentTime + 0.02;
+  ch.lh.forEach(m => playMidiNote(m, 1.6, 0.16, t));
+  ch.rh.forEach(m => playMidiNote(m, 1.6, 0.11, t));
+});
+
+// ---------- Patterns: which notes sound on each eighth ----------
+function stepNotes(chord, patternIdx, step) {
+  const L = chord.lh, R = chord.rh;
+  const P = [
+    { 0: [[L[0], L[1]], R], 2: [[L[0]], []], 3: [[], R], 4: [[L[2]], []], 5: [[], R], 7: [[], R] },
+    { 0: [[L[0]], []], 1: [[L[1]], []], 2: [[L[2]], [R[0]]], 3: [[], [R[1]]], 4: [[], [R[2]]], 5: [[], [R[3]]], 6: [[], [R[2]]], 7: [[], [R[1]]] },
+    { 0: [[L[0], L[1]], []], 1: [[], [R[0]]], 2: [[], [R[1], R[2], R[3]]], 3: [[L[2]], []], 4: [[L[0]], []], 5: [[], [R[0]]], 6: [[], [R[1], R[2], R[3]]] },
+    { 0: [[L[0]], []], 2: [[], R], 3: [[L[1]], R], 5: [[L[2]], []], 6: [[], R] }
+  ];
+  return P[patternIdx][step] || [[], []];
+}
+
+// ---------- Transport (look-ahead scheduler for steady timing) ----------
+let isPlaying = false;
+let timerId = null;
+let nextTime = 0;
+let bar = 0, step = 0;
+let shownBar = 0;
+const LOOKAHEAD = 0.12;
+
+function showStep(b, st, lh, rh) {
+  if (!isPlaying) return;
+  if (b !== shownBar || st === 0) {
+    shownBar = b;
+    [...chordBar.children].forEach((el, i) => el.classList.toggle("active", i === b));
+  }
+  beatCells.forEach((el, i) => el.classList.toggle("current", i === st));
+  if (lh.length || rh.length) highlightKeys(lh, rh);
+}
+
+function scheduler() {
+  if (!isPlaying) return;
+  const ctx = audioCtx;
+  while (nextTime < ctx.currentTime + LOOKAHEAD) {
+    const chord = currentProg()[bar];
+    const [lh, rh] = stepNotes(chord, parseInt(patternSelect.value, 10), step);
+    lh.forEach(m => playMidiNote(m, 0.55, 0.18, nextTime));
+    rh.forEach(m => playMidiNote(m, 0.42, 0.13, nextTime));
+    const b = bar, st = step;
+    setTimeout(() => showStep(b, st, lh, rh), Math.max(0, (nextTime - ctx.currentTime) * 1000));
+    nextTime += 60 / parseInt(tempoRange.value, 10) / 2;
+    step++;
+    if (step >= 8) { step = 0; bar = (bar + 1) % 4; }
+  }
+  timerId = setTimeout(scheduler, 25);
+}
+
+const playBtn = document.getElementById("playBtn");
+function stop() {
+  isPlaying = false;
+  clearTimeout(timerId);
+  playBtn.textContent = "▶ הפעלת ליווי";
+  playBtn.classList.remove("playing");
+  highlightKeys([], []);
+  beatCells.forEach(el => el.classList.remove("current"));
+  [...chordBar.children].forEach(el => el.classList.remove("active"));
+}
+playBtn.addEventListener("click", () => {
+  if (isPlaying) { stop(); return; }
+  const ctx = ensureAudio();
+  isPlaying = true;
+  bar = 0; step = 0; shownBar = 0;
+  nextTime = ctx.currentTime + 0.06;
+  playBtn.textContent = "■ עצירה";
+  playBtn.classList.add("playing");
+  scheduler();
+});
+
+scaleSelect.addEventListener("change", updateProgOptions);
+progSelect.addEventListener("change", renderChordCards);
+tempoRange.addEventListener("input", () => { tempoVal.textContent = tempoRange.value; });
+
+updateProgOptions();
+}
+</script>
+</body>
+</html>
