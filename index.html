@@ -156,6 +156,9 @@
     gap: 10px;
   }
   .custom-row[hidden] { display: none; }
+  .share { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .share-msg { color: var(--green); font-size: 0.9rem; }
+  .custom-row input.share-link[type="text"] { font-size: 14px; color: var(--muted); }
   .custom-row input.song-input[type="text"] { direction: rtl; text-align: right; }
   .key-line .song { color: var(--text); }
   .custom-row input[type="text"] {
@@ -362,6 +365,11 @@
     <input type="text" id="customInput" placeholder="C#maj7 Bbm Gm7b5 C Ab" autocomplete="off" autocapitalize="off" spellcheck="false">
     <label class="toggle"><input type="checkbox" id="richToggle" checked> בלי שורש ביד ימין</label>
     <div class="custom-msg" id="customMsg" aria-live="polite"></div>
+    <div class="share">
+      <button type="button" class="print-btn" id="shareBtn">העתקת קישור למהלך</button>
+      <span class="share-msg" id="shareMsg" aria-live="polite"></span>
+    </div>
+    <input type="text" id="shareLink" class="share-link" readonly hidden>
   </div>
 
   <div class="transport">
@@ -1013,6 +1021,33 @@ richToggle.addEventListener("change", rebuild);
 songName.addEventListener("input", () => { clearTimeout(typeTimer); typeTimer = setTimeout(rebuild, 350); });
 tempoRange.addEventListener("input", () => { tempoVal.textContent = tempoRange.value; });
 
+// ---------- A link that carries the progression to another device ----------
+const SITE = "https://hanibarsol.github.io/piano-comping/";
+const shareBtn = document.getElementById("shareBtn");
+const shareMsg = document.getElementById("shareMsg");
+const shareLink = document.getElementById("shareLink");
+shareBtn.addEventListener("click", async () => {
+  const q = new URLSearchParams({ n: songName.value.trim(), c: customInput.value.trim(), r: richToggle.checked ? "1" : "0" });
+  const url = SITE + "?" + q.toString();
+  shareLink.value = url;
+  shareLink.hidden = false;
+  shareMsg.textContent = "הקישור מופיע למטה. אפשר להעתיק אותו ולשלוח לעצמך.";
+  try {
+    await navigator.clipboard.writeText(url);
+    shareMsg.textContent = "הקישור הועתק. פתחו אותו במכשיר השני והמהלך ייטען.";
+  } catch (e) {
+    shareLink.focus(); shareLink.select();
+    shareMsg.textContent = "סמנו את הקישור שמתחת והעתיקו אותו.";
+  }
+});
+
+// Opening such a link loads its progression, saves it on this device, and cleans the address
+let fromLink = null;
+try {
+  const q = new URLSearchParams(location.search);
+  if (q.has("c")) fromLink = { c: q.get("c"), n: q.get("n") || "", r: q.get("r") !== "0" };
+} catch (e) {}
+
 try {
   customInput.value = localStorage.getItem("pc.custom") ?? "C#maj7 Bbm Gm7b5 C Ab";
   richToggle.checked = localStorage.getItem("pc.rootless") !== "0";
@@ -1020,6 +1055,13 @@ try {
   const savedProg = localStorage.getItem("pc.prog");
   if (savedProg === "custom") progSelect.innerHTML = '<option value="custom">המהלך שלי</option>';
 } catch (e) { customInput.value = "C#maj7 Bbm Gm7b5 C Ab"; songName.value = "שושנים עצובות - פזמון"; }
+if (fromLink) {
+  customInput.value = fromLink.c;
+  songName.value = fromLink.n;
+  richToggle.checked = fromLink.r;
+  progSelect.innerHTML = '<option value="custom">המהלך שלי</option>';
+  try { history.replaceState(null, "", location.pathname); } catch (e) {}
+}
 updateProgOptions();
 }
 </script>
