@@ -156,6 +156,8 @@
     gap: 10px;
   }
   .custom-row[hidden] { display: none; }
+  .custom-row input.song-input[type="text"] { direction: rtl; text-align: right; }
+  .key-line .song { color: var(--text); }
   .custom-row input[type="text"] {
     background: var(--bg);
     color: var(--text);
@@ -354,9 +356,11 @@
   </div>
 
   <div class="custom-row" id="customRow" hidden>
+    <label for="songName">שם השיר:</label>
+    <input type="text" id="songName" autocomplete="off" class="song-input">
     <label for="customInput">האקורדים שלי, עם רווח ביניהם:</label>
     <input type="text" id="customInput" placeholder="C#maj7 Bbm Gm7b5 C Ab" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <label class="toggle"><input type="checkbox" id="richToggle"> להעשיר (להוסיף צלילי צבע: 9 ו-11)</label>
+    <label class="toggle"><input type="checkbox" id="richToggle" checked> בלי שורש ביד ימין</label>
     <div class="custom-msg" id="customMsg" aria-live="polite"></div>
   </div>
 
@@ -588,6 +592,7 @@ function currentScale() { return SCALES[parseInt(scaleSelect.value, 10)]; }
 const customRow = document.getElementById("customRow");
 const customInput = document.getElementById("customInput");
 const richToggle = document.getElementById("richToggle");
+const songName = document.getElementById("songName");
 const customMsg = document.getElementById("customMsg");
 const keyLine = document.getElementById("keyLine");
 
@@ -613,7 +618,7 @@ function updateProgOptions() {
 const T = { R: [0, 0], b9: [1, 1], M2: [2, 1], m3: [3, 2], M3: [4, 2], P4: [5, 3], b5: [6, 4], P5: [7, 4], s5: [8, 4],
             M6: [9, 5], d7: [9, 6], b7: [10, 6], M7: [11, 6] };
 const Q = {
-  "":      { t: ["R", "M3", "P5"],             d: "",        g: "",       rich: "add9" },
+  "":      { t: ["R", "M3", "P5"],             d: "",        g: "",       rich: "69" },
   "m":     { t: ["R", "m3", "P5"],             d: "m",       g: "",       rich: "m9" },
   "7":     { t: ["R", "M3", "P5", "b7"],       d: "7",       g: "7",      rich: "9" },
   "maj7":  { t: ["R", "M3", "P5", "M7"],       d: "maj7",    g: "maj7",   rich: "maj9" },
@@ -623,14 +628,16 @@ const Q = {
   "dim":   { t: ["R", "m3", "b5"],             d: "dim",     g: "°" },
   "dim7":  { t: ["R", "m3", "b5", "d7"],       d: "dim7",    g: "°7" },
   "aug":   { t: ["R", "M3", "s5"],             d: "aug",     g: "+" },
-  "sus4":  { t: ["R", "P4", "P5"],             d: "sus4",    g: "sus4",   rich: "7sus4" },
+  "sus4":  { t: ["R", "P4", "P5"],             d: "sus4",    g: "sus4",   rich: "9sus4" },
   "sus2":  { t: ["R", "M2", "P5"],             d: "sus2",    g: "sus2" },
   "7sus4": { t: ["R", "P4", "P5", "b7"],       d: "7sus4",   g: "7sus4" },
   "6":     { t: ["R", "M3", "P5", "M6"],       d: "6",       g: "6",      rich: "69" },
   "69":    { t: ["R", "M3", "P5", "M6", "M2"], d: "6/9",     g: "6/9" },
-  "m6":    { t: ["R", "m3", "P5", "M6"],       d: "m6",      g: "6" },
-  "add9":  { t: ["R", "M3", "P5", "M2"],       d: "add9",    g: "add9" },
-  "madd9": { t: ["R", "m3", "P5", "M2"],       d: "madd9",   g: "add9" },
+  "m6":    { t: ["R", "m3", "P5", "M6"],       d: "m6",      g: "6",      rich: "m69" },
+  "m69":   { t: ["R", "m3", "P5", "M6", "M2"], d: "m6/9",    g: "6/9" },
+  "9sus4": { t: ["R", "P4", "P5", "b7", "M2"], d: "9sus4",   g: "9sus4" },
+  "add9":  { t: ["R", "M3", "P5", "M2"],       d: "add9",    g: "add9",   rich: "69" },
+  "madd9": { t: ["R", "m3", "P5", "M2"],       d: "madd9",   g: "add9",   rich: "m9" },
   "9":     { t: ["R", "M3", "P5", "b7", "M2"], d: "9",       g: "9" },
   "maj9":  { t: ["R", "M3", "P5", "M7", "M2"], d: "maj9",    g: "maj9" },
   "m9":    { t: ["R", "m3", "P5", "b7", "M2"], d: "m9",      g: "9" },
@@ -683,8 +690,11 @@ function parseChord(tok) {
   return { root, qk, bass };
 }
 
-function buildChord(pc, rich) {
-  const qk = rich && Q[pc.qk].rich ? Q[pc.qk].rich : pc.qk;
+// rootless = the right hand leaves the root to the bass and plays 3-5-7-9 (or 3-5-6-9);
+// a major chord on the 5th degree of a minor key becomes 7(b9)
+function buildChord(pc, rootless, key) {
+  let qk = rootless && Q[pc.qk].rich ? Q[pc.qk].rich : pc.qk;
+  if (rootless && key && key.type === "min" && pc.root.pc === (key.root + 7) % 12 && (pc.qk === "" || pc.qk === "7")) qk = "7b9";
   const q = Q[qk];
   const { letter, pc: rpc } = pc.root;
   const tones = q.t.map(k => {
@@ -802,20 +812,21 @@ function rebuild() {
   scaleSelect.disabled = custom;
   try { localStorage.setItem("pc.prog", progSelect.value); } catch (e) {}
   if (custom) {
-    try { localStorage.setItem("pc.custom", customInput.value); localStorage.setItem("pc.rich", richToggle.checked ? "1" : "0"); } catch (e) {}
+    try { localStorage.setItem("pc.custom", customInput.value); localStorage.setItem("pc.rootless", richToggle.checked ? "1" : "0"); localStorage.setItem("pc.name", songName.value); } catch (e) {}
     const toks = customInput.value.split(/[\s,|]+/).filter(Boolean);
     const bad = [], parsed = [];
     toks.forEach(t => { const pc = parseChord(t); pc ? parsed.push(pc) : bad.push(t); });
     // the key is found from the chords as written, before any colour notes are added
     const key = detectKey(parsed.map(pc => buildChord(pc, false)));
     if (key) parsed.forEach(pc => { respell(key, pc.root); if (pc.bass) respell(key, pc.bass); });
-    const chords = parsed.map(pc => buildChord(pc, richToggle.checked));
+    const chords = parsed.map(pc => buildChord(pc, richToggle.checked, key));
     prog = voiceProgression(chords).map(c => ({
       name: c.name, lh: c.lh, rh: c.rh, deg: key ? degreeOf(key, c) : "",
       lhNames: c.lh.map(m => c.names[m % 12]), rhNames: c.rh.map(m => c.names[m % 12])
     }));
     customMsg.textContent = bad.length ? "לא זיהיתי: " + bad.join("  ") : (toks.length ? "" : "הקלידו אקורדים");
-    keyLine.innerHTML = key ? `הסולם: <b></b> <small>(זוהה לפי האקורדים)</small>` : "";
+    keyLine.innerHTML = (songName.value.trim() ? `<strong class="song"></strong> · ` : "") + (key ? `הסולם: <b></b> <small>(זוהה לפי האקורדים)</small>` : "");
+    if (songName.value.trim()) keyLine.querySelector(".song").textContent = songName.value.trim();
     if (key) keyLine.querySelector("b").textContent = key.name;
   } else {
     const sc = currentScale();
@@ -899,7 +910,7 @@ const printSheet = document.getElementById("printSheet");
 const printMsg = document.getElementById("printMsg");
 function buildPrintSheet() {
   const custom = progSelect.value === "custom";
-  const title = custom ? "המהלך שלי" : progSelect.options[progSelect.selectedIndex].textContent;
+  const title = custom ? (songName.value.trim() || "המהלך שלי") : progSelect.options[progSelect.selectedIndex].textContent;
   const keyTxt = keyLine.querySelector("b") ? keyLine.querySelector("b").textContent : "";
   const pair = (names, fingers) => names.map((n, i) => `${n} <b>${fingers[i]}</b>`).join(" · ");
   printSheet.innerHTML = `<h1></h1><p class="pkey"></p><div class="pgrid">${prog.map(c => `
@@ -999,14 +1010,16 @@ progSelect.addEventListener("change", rebuild);
 let typeTimer = null;
 customInput.addEventListener("input", () => { clearTimeout(typeTimer); typeTimer = setTimeout(rebuild, 350); });
 richToggle.addEventListener("change", rebuild);
+songName.addEventListener("input", () => { clearTimeout(typeTimer); typeTimer = setTimeout(rebuild, 350); });
 tempoRange.addEventListener("input", () => { tempoVal.textContent = tempoRange.value; });
 
 try {
   customInput.value = localStorage.getItem("pc.custom") ?? "C#maj7 Bbm Gm7b5 C Ab";
-  richToggle.checked = localStorage.getItem("pc.rich") === "1";
+  richToggle.checked = localStorage.getItem("pc.rootless") !== "0";
+  songName.value = localStorage.getItem("pc.name") ?? "שושנים עצובות - פזמון";
   const savedProg = localStorage.getItem("pc.prog");
   if (savedProg === "custom") progSelect.innerHTML = '<option value="custom">המהלך שלי</option>';
-} catch (e) { customInput.value = "C#maj7 Bbm Gm7b5 C Ab"; }
+} catch (e) { customInput.value = "C#maj7 Bbm Gm7b5 C Ab"; songName.value = "שושנים עצובות - פזמון"; }
 updateProgOptions();
 }
 </script>
