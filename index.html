@@ -262,9 +262,60 @@
     .piano-wrapper { padding: 10px; }
     .keys { min-width: 0; flex-direction: column; gap: 12px; }
     .piano { flex: none; height: 120px; }
+    .key-white { padding-bottom: 3px; font-size: 0.6rem; }
+    .key-white[data-f]::before { top: calc(61% + 2px); width: 17px; height: 17px; font-size: 11px; }
+    .key-black[data-f]::before { width: 15px; height: 15px; font-size: 10px; bottom: 4px; }
     header { padding: 14px 16px; }
     .chord-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
+  /* finger numbers on the on-screen keys */
+  .key-white[data-f]::before, .key-black[data-f]::before {
+    content: attr(data-f);
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-weight: 800;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+  .key-white[data-f]::before { top: calc(61% + 4px); width: 22px; height: 22px; font-size: 13px; background: #0f172a; color: #fff; }
+  .key-black[data-f]::before { bottom: 6px; width: 18px; height: 18px; font-size: 11px; background: #fff; color: #0f172a; }
+  .print-btn {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 18px;
+    min-height: 48px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .print-btn:hover { border-color: var(--accent); }
+  .print-btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .print-msg { font-size: 0.85rem; color: var(--muted); flex-basis: 100%; }
+  .print-msg:empty { display: none; }
+  #printSheet { display: none; }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    body { background: #fff; color: #000; padding: 0; }
+    .container { display: none; }
+    #printSheet { display: block; font-size: 11pt; }
+    #printSheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  #printSheet h1 { font-size: 18pt; margin: 0 0 2mm; }
+  #printSheet .pkey { margin: 0 0 5mm; font-size: 12pt; }
+  #printSheet .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  #printSheet .pcard { border: 1px solid #000; border-radius: 3mm; padding: 3mm; break-inside: avoid; }
+  #printSheet .phead { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 2mm; }
+  #printSheet .pname { font-size: 14pt; font-weight: 800; direction: ltr; }
+  #printSheet .pdeg { font-weight: 700; direction: ltr; border: 1px solid #000; border-radius: 99px; padding: 0 2.5mm; }
+  #printSheet .prow { display: flex; align-items: center; gap: 2mm; margin: 1mm 0; }
+  #printSheet .prow span { width: 10mm; font-size: 9pt; flex: none; }
+  #printSheet .prow svg { height: 17mm; width: auto; max-width: 100%; }
+  #printSheet .ptext { font-size: 9.5pt; margin-top: 1.5mm; line-height: 1.5; }
+  #printSheet .pfoot { margin-top: 5mm; font-size: 9pt; }
   @media (prefers-reduced-motion: reduce) {
     .chord-box, button.play-btn { transition: none; }
     .chord-box.active { transform: none; }
@@ -311,10 +362,12 @@
 
   <div class="transport">
     <button id="playBtn" class="play-btn" type="button">▶ הפעלת ליווי</button>
+    <button id="printBtn" class="print-btn" type="button">הדפסת המהלך</button>
     <div class="legend">
       <span><i class="dot dot-lh"></i> יד שמאל (בס ושלד)</span>
       <span><i class="dot dot-rh"></i> יד ימין (צלילי צבע בהיפוך צמוד)</span>
     </div>
+    <div class="print-msg" id="printMsg"></div>
   </div>
 
   <div class="key-line" id="keyLine"></div>
@@ -335,6 +388,7 @@
     <div class="beat-cell">&amp;</div>
   </div>
 </div>
+<div id="printSheet"></div>
 
 <script>
 {
@@ -372,6 +426,9 @@ const SCALES = [
   { name: "סול מינור Gm · 2 במולים",        letter: 4, root: 7,  type: "min" },
   { name: "רה מינור Dm · במול אחד",         letter: 1, root: 2,  type: "min" }
 ];
+
+// keep the Latin key name from swapping places with the number in right-to-left text
+SCALES.forEach(sc => { sc.name = sc.name.replace(" · ", "‏ · "); });
 
 const ACC_EN = { "-2": "bb", "-1": "b", "0": "", "1": "#", "2": "x" };
 const ACC_HE = { "-2": "♭♭", "-1": "♭", "0": "", "1": "♯", "2": "♯♯" };
@@ -506,7 +563,7 @@ for (let m = LOW; m <= HIGH; m++) {
 }
 
 function highlightKeys(lhNotes, rhNotes) {
-  Object.values(keyElements).forEach(el => el.classList.remove("active-lh", "active-rh"));
+  Object.values(keyElements).forEach(el => { el.classList.remove("active-lh", "active-rh"); delete el.dataset.f; });
   lhNotes.forEach(m => keyElements[m] && keyElements[m].classList.add("active-lh"));
   rhNotes.forEach(m => keyElements[m] && keyElements[m].classList.add("active-rh"));
 }
@@ -770,6 +827,7 @@ function rebuild() {
     keyLine.querySelector("b").textContent = sc.name;
   }
   keyLine.hidden = !keyLine.innerHTML;
+  prog.forEach(c => { c.lf = fingersLH(c.lh); c.rf = fingersRH(c.rh); });
   renderChordCards();
 }
 
@@ -790,9 +848,79 @@ chordBar.addEventListener("click", e => {
   if (!ch) return;
   [...chordBar.children].forEach((el, i) => el.classList.toggle("active", i === idx));
   highlightKeys(ch.lh, ch.rh);
+  ch.lh.forEach((m, i) => { if (keyElements[m]) keyElements[m].dataset.f = ch.lf[i]; });
+  ch.rh.forEach((m, i) => { if (keyElements[m]) keyElements[m].dataset.f = ch.rf[i]; });
   const t = ensureAudio().currentTime + 0.02;
   ch.lh.forEach(m => playMidiNote(m, 1.6, 0.16, t));
   ch.rh.forEach(m => playMidiNote(m, 1.6, 0.11, t));
+});
+
+// ---------- Fingering ----------
+// Right hand, four close notes: 1-2-3-5 or 1-2-4-5, whichever stretches the hand least
+function fingersRH(rh) {
+  if (rh.length !== 4) return rh.map((_, i) => [1, 2, 3, 4, 5][i]);
+  const g = [rh[1] - rh[0], rh[2] - rh[1], rh[3] - rh[2]];
+  const over = (x, c) => Math.max(0, x - c);
+  const with3 = over(g[0], 4) + over(g[1], 3) + over(g[2], 5);
+  const with4 = over(g[0], 4) + over(g[1], 5) + over(g[2], 3);
+  return [1, 2, with4 < with3 ? 4 : 3, 5];
+}
+// Left hand, three notes from the bass up: 5-2-1, or 5-3-1 / 5-4-1 when the two low notes are close
+function fingersLH(lh) {
+  const d = lh[1] - lh[0];
+  return [5, d <= 2 ? 4 : d <= 4 ? 3 : 2, 1];
+}
+
+// ---------- Print sheet ----------
+function miniKeys(notes, fingers, fill) {
+  const W = 20, H = 64, BW = 12, BH = 40;
+  const isW = m => WHITE_PC.includes(m % 12);
+  let lo = notes[0] - 1; while (!isW(lo)) lo--;
+  let hi = notes[notes.length - 1] + 1; while (!isW(hi)) hi++;
+  const whites = [];
+  for (let m = lo; m <= hi; m++) if (isW(m)) whites.push(m);
+  const f = {}; notes.forEach((m, i) => { f[m] = fingers[i]; });
+  let out = "";
+  whites.forEach((m, i) => {
+    out += `<rect x="${i * W}" y="0" width="${W}" height="${H}" fill="${f[m] ? fill : "#fff"}" stroke="#000" stroke-width="1"/>`;
+    if (f[m]) out += `<circle cx="${i * W + W / 2}" cy="${H - 11}" r="8" fill="#fff" stroke="#000"/><text x="${i * W + W / 2}" y="${H - 7}" font-size="12" font-weight="700" text-anchor="middle" font-family="Arial">${f[m]}</text>`;
+  });
+  for (let m = lo; m <= hi; m++) {
+    if (isW(m)) continue;
+    const x = whites.indexOf(m - 1) * W + W - BW / 2;
+    out += `<rect x="${x}" y="0" width="${BW}" height="${BH}" fill="${f[m] ? fill : "#000"}" stroke="#000"/>`;
+    if (f[m]) out += `<text x="${x + BW / 2}" y="${BH - 6}" font-size="11" font-weight="700" text-anchor="middle" font-family="Arial" fill="#000">${f[m]}</text>`;
+  }
+  const w = whites.length * W;
+  return `<svg viewBox="-1 -1 ${w + 2} ${H + 2}" width="${w + 2}" xmlns="http://www.w3.org/2000/svg">${out}</svg>`;
+}
+
+const printSheet = document.getElementById("printSheet");
+const printMsg = document.getElementById("printMsg");
+function buildPrintSheet() {
+  const custom = progSelect.value === "custom";
+  const title = custom ? "המהלך שלי" : progSelect.options[progSelect.selectedIndex].textContent;
+  const keyTxt = keyLine.querySelector("b") ? keyLine.querySelector("b").textContent : "";
+  const pair = (names, fingers) => names.map((n, i) => `${n} <b>${fingers[i]}</b>`).join(" · ");
+  printSheet.innerHTML = `<h1></h1><p class="pkey"></p><div class="pgrid">${prog.map(c => `
+    <div class="pcard">
+      <div class="phead"><span class="pname">${c.name}</span><span class="pdeg">${c.deg}</span></div>
+      <div class="prow"><span>ימין</span>${miniKeys(c.rh, c.rf, "#7dd3fc")}</div>
+      <div class="prow"><span>שמאל</span>${miniKeys(c.lh, c.lf, "#fcd34d")}</div>
+      <div class="ptext">ימין: ${pair(c.rhNames, c.rf)}<br>שמאל: ${pair(c.lhNames, c.lf)}</div>
+    </div>`).join("")}</div><p class="pfoot">מספרי האצבעות: 1 אגודל, 2 אצבע, 3 אמה, 4 קמיצה, 5 זרת</p>`;
+  printSheet.querySelector("h1").textContent = title;
+  printSheet.querySelector(".pkey").textContent = keyTxt ? "הסולם: " + keyTxt : "";
+}
+
+document.getElementById("printBtn").addEventListener("click", () => {
+  if (!prog.length) return;
+  buildPrintSheet();
+  let framed = false;
+  try { framed = window.self !== window.top; } catch (e) { framed = true; }
+  if (framed) { printMsg.textContent = "כאן אי אפשר להדפיס. להדפסה פתחו את הקישור: hanibarsol.github.io/piano-comping"; return; }
+  printMsg.textContent = "";
+  window.print();
 });
 
 // ---------- Patterns: which notes sound on each eighth ----------
