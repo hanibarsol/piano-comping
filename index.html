@@ -363,7 +363,12 @@
     <input type="text" id="songName" autocomplete="off" class="song-input">
     <label for="customInput">האקורדים שלי, עם רווח ביניהם:</label>
     <input type="text" id="customInput" placeholder="C#maj7 Bbm Gm7b5 C Ab" autocomplete="off" autocapitalize="off" spellcheck="false">
-    <label class="toggle"><input type="checkbox" id="richToggle" checked> בלי שורש ביד ימין</label>
+    <label for="rhMode">יד ימין:</label>
+    <select id="rhMode">
+      <option value="third">בלי שורש, היפוכים צמודים</option>
+      <option value="rich">עשיר, בלי שורש (3-5-7-9)</option>
+      <option value="asis">כמו שכתבתי, עם השורש</option>
+    </select>
     <div class="custom-msg" id="customMsg" aria-live="polite"></div>
     <div class="share">
       <button type="button" class="print-btn" id="shareBtn">העתקת קישור למהלך</button>
@@ -599,7 +604,7 @@ function currentScale() { return SCALES[parseInt(scaleSelect.value, 10)]; }
 
 const customRow = document.getElementById("customRow");
 const customInput = document.getElementById("customInput");
-const richToggle = document.getElementById("richToggle");
+const rhMode = document.getElementById("rhMode");
 const songName = document.getElementById("songName");
 const customMsg = document.getElementById("customMsg");
 const keyLine = document.getElementById("keyLine");
@@ -698,11 +703,14 @@ function parseChord(tok) {
   return { root, qk, bass };
 }
 
-// rootless = the right hand leaves the root to the bass and plays 3-5-7-9 (or 3-5-6-9);
-// a major chord on the 5th degree of a minor key becomes 7(b9)
-function buildChord(pc, rootless, key) {
-  let qk = rootless && Q[pc.qk].rich ? Q[pc.qk].rich : pc.qk;
-  if (rootless && key && key.type === "min" && pc.root.pc === (key.root + 7) % 12 && (pc.qk === "" || pc.qk === "7")) qk = "7b9";
+// Right-hand modes:
+//  asis  = the chord as written, root included
+//  third = the chord as written, the root left to the bass (a triad keeps its three notes)
+//  rich  = no root, colour notes added: 3-5-7-9 or 3-5-6-9; a major chord on the 5th degree of a minor key becomes 7(b9)
+function buildChord(pc, mode, key) {
+  const rich = mode === "rich";
+  let qk = rich && Q[pc.qk].rich ? Q[pc.qk].rich : pc.qk;
+  if (rich && key && key.type === "min" && pc.root.pc === (key.root + 7) % 12 && (pc.qk === "" || pc.qk === "7")) qk = "7b9";
   const q = Q[qk];
   const { letter, pc: rpc } = pc.root;
   const tones = q.t.map(k => {
@@ -722,7 +730,7 @@ function buildChord(pc, rootless, key) {
   const name = noteName(letter, rpc, false) + q.d + (pc.bass ? "/" + noteName(pc.bass.letter, bassPc, false) : "");
   // right hand: drop the root when the chord has five tones
   let rhPcs = tones.map(t => t.pc);
-  if (rhPcs.length >= 5) rhPcs = rhPcs.slice(1);
+  if (rhPcs.length >= (mode === "third" ? 4 : 5)) rhPcs = rhPcs.slice(1);
   // left hand: bass, then 5th, then 7th (or root an octave up, or the root above a slash bass)
   const lhPcs = pc.bass ? [bassPc, rpc, fifthPc] : [rpc, fifthPc, seventh ? seventh.pc : rpc];
   return { name, qk, rpc, minor: third && third.k === "m3", names, rhPcs, lhPcs };
@@ -820,14 +828,14 @@ function rebuild() {
   scaleSelect.disabled = custom;
   try { localStorage.setItem("pc.prog", progSelect.value); } catch (e) {}
   if (custom) {
-    try { localStorage.setItem("pc.custom", customInput.value); localStorage.setItem("pc.rootless", richToggle.checked ? "1" : "0"); localStorage.setItem("pc.name", songName.value); } catch (e) {}
+    try { localStorage.setItem("pc.custom", customInput.value); localStorage.setItem("pc.rhmode", rhMode.value); localStorage.setItem("pc.name", songName.value); } catch (e) {}
     const toks = customInput.value.split(/[\s,|]+/).filter(Boolean);
     const bad = [], parsed = [];
     toks.forEach(t => { const pc = parseChord(t); pc ? parsed.push(pc) : bad.push(t); });
     // the key is found from the chords as written, before any colour notes are added
     const key = detectKey(parsed.map(pc => buildChord(pc, false)));
     if (key) parsed.forEach(pc => { respell(key, pc.root); if (pc.bass) respell(key, pc.bass); });
-    const chords = parsed.map(pc => buildChord(pc, richToggle.checked, key));
+    const chords = parsed.map(pc => buildChord(pc, rhMode.value, key));
     prog = voiceProgression(chords).map(c => ({
       name: c.name, lh: c.lh, rh: c.rh, deg: key ? degreeOf(key, c) : "",
       lhNames: c.lh.map(m => c.names[m % 12]), rhNames: c.rh.map(m => c.names[m % 12])
@@ -1017,7 +1025,7 @@ scaleSelect.addEventListener("change", updateProgOptions);
 progSelect.addEventListener("change", rebuild);
 let typeTimer = null;
 customInput.addEventListener("input", () => { clearTimeout(typeTimer); typeTimer = setTimeout(rebuild, 350); });
-richToggle.addEventListener("change", rebuild);
+rhMode.addEventListener("change", rebuild);
 songName.addEventListener("input", () => { clearTimeout(typeTimer); typeTimer = setTimeout(rebuild, 350); });
 tempoRange.addEventListener("input", () => { tempoVal.textContent = tempoRange.value; });
 
@@ -1027,7 +1035,7 @@ const shareBtn = document.getElementById("shareBtn");
 const shareMsg = document.getElementById("shareMsg");
 const shareLink = document.getElementById("shareLink");
 shareBtn.addEventListener("click", async () => {
-  const q = new URLSearchParams({ n: songName.value.trim(), c: customInput.value.trim(), r: richToggle.checked ? "1" : "0" });
+  const q = new URLSearchParams({ n: songName.value.trim(), c: customInput.value.trim(), r: rhMode.value });
   const url = SITE + "?" + q.toString();
   shareLink.value = url;
   shareLink.hidden = false;
@@ -1045,12 +1053,12 @@ shareBtn.addEventListener("click", async () => {
 let fromLink = null;
 try {
   const q = new URLSearchParams(location.search);
-  if (q.has("c")) fromLink = { c: q.get("c"), n: q.get("n") || "", r: q.get("r") !== "0" };
+  if (q.has("c")) fromLink = { c: q.get("c"), n: q.get("n") || "", r: ({ "1": "rich", "0": "asis" })[q.get("r")] || (["third", "rich", "asis"].includes(q.get("r")) ? q.get("r") : "third") };
 } catch (e) {}
 
 try {
   customInput.value = localStorage.getItem("pc.custom") ?? "C#maj7 Bbm Gm7b5 C Ab";
-  richToggle.checked = localStorage.getItem("pc.rootless") !== "0";
+  rhMode.value = localStorage.getItem("pc.rhmode") || "third";
   songName.value = localStorage.getItem("pc.name") ?? "שושנים עצובות - פזמון";
   const savedProg = localStorage.getItem("pc.prog");
   if (savedProg === "custom") progSelect.innerHTML = '<option value="custom">המהלך שלי</option>';
@@ -1058,7 +1066,7 @@ try {
 if (fromLink) {
   customInput.value = fromLink.c;
   songName.value = fromLink.n;
-  richToggle.checked = fromLink.r;
+  rhMode.value = fromLink.r;
   progSelect.innerHTML = '<option value="custom">המהלך שלי</option>';
   try { history.replaceState(null, "", location.pathname); } catch (e) {}
 }
